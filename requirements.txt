@@ -8,3 +8,6 @@ tavily-python>=0.5.0
 # Phase 3: Agent Core & Autonomous Orchestrator Dependencies
 pydantic>=2.0.0
 google-genai>=0.1.0
+
+# Phase 4: Streamlit UI & Interactive Dashboard
+streamlit>=1.30.0
