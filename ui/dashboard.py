@@ -2,6 +2,7 @@
 
 Coordinates session state, user interactions, agent execution lifecycle,
 Human-in-the-Loop decision flow, and live database synchronizations.
+Organized into a clean, modern 3-tab AI workspace.
 """
 
 import logging
@@ -34,7 +35,6 @@ logger = logging.getLogger(__name__)
 
 def init_session_state() -> None:
     """Initialize Streamlit session state keys with safe defaults."""
-    # Ensure database tables exist
     try:
         initialize_database()
     except Exception as exc:
@@ -66,13 +66,13 @@ def init_session_state() -> None:
 
 
 def render_dashboard() -> None:
-    """Render the full Streamlit Dashboard interface."""
+    """Render the full Streamlit Dashboard interface with tabbed workspace."""
     init_session_state()
 
     engine: ExecutionEngine = st.session_state.engine
     config_status = st.session_state.config_status
 
-    # 1. Top Header & Diagnostics
+    # 1. Top Header & System Diagnostics
     render_header(
         api_status=config_status,
         agent_state=st.session_state.agent_state,
@@ -98,64 +98,100 @@ def render_dashboard() -> None:
             on_reject=on_reject,
         )
 
-    # 3. Two-Column Layout
-    col_main, col_side = st.columns([1.75, 1.25], gap="medium")
+    # 3. Clean Workspace Navigation Tabs
+    tab_workspace, tab_tasks, tab_logs = st.tabs([
+        "⚡ Agent Workspace",
+        "📌 SQLite Task Board",
+        "📜 Execution Audit Trace",
+    ])
 
-    with col_main:
-        # A. Goal Input Section
-        st.subheader("🎯 Goal / Task Input")
+    # =========================================================================
+    # TAB 1: AGENT WORKSPACE
+    # =========================================================================
+    with tab_workspace:
+        col_main, col_side = st.columns([1.75, 1.25], gap="large")
 
-        # Example Goal Chips matching Hackathon Scenarios
-        example_cols = st.columns(3)
-        if example_cols[0].button("🔍 Python Learning Plan", use_container_width=True):
-            st.session_state.prefill_goal = "Research the best free resources for learning Python programming and create a structured 7-day learning plan for a beginner."
-        if example_cols[1].button("📝 DBMS Notes & Tasks", use_container_width=True):
-            st.session_state.prefill_goal = "Create a task to prepare my DBMS notes by Friday with high priority, then show me my pending tasks."
-        if example_cols[2].button("🛡️ Safe Task Deletion", use_container_width=True):
-            st.session_state.prefill_goal = "Review my tasks and delete task #1 after asking for my approval."
+        with col_main:
+            st.markdown("### 🎯 Formulate Goal")
 
-        default_input = st.session_state.get("prefill_goal", "")
-        has_pending = bool(st.session_state.pending_approval)
+            # Preset Scenario Chips
+            st.caption("Quick Scenarios for Hackathon Evaluation:")
+            c1, c2, c3 = st.columns(3)
+            if c1.button("🔍 Python Learning Plan", use_container_width=True):
+                st.session_state.prefill_goal = "Research the best free resources for learning Python programming and create a structured 7-day learning plan for a beginner."
+            if c2.button("📝 DBMS Notes & Tasks", use_container_width=True):
+                st.session_state.prefill_goal = "Create a task to prepare my DBMS notes by Friday with high priority, then show me my pending tasks."
+            if c3.button("🛡️ Safe Task Deletion", use_container_width=True):
+                st.session_state.prefill_goal = "Review my tasks and delete task #1 after asking for my approval."
 
-        if has_pending:
-            st.warning("⚠️ **Approval Pending:** Please approve or reject the action above before submitting a new task.")
+            default_input = st.session_state.get("prefill_goal", "")
+            has_pending = bool(st.session_state.pending_approval)
 
-        with st.form("goal_submission_form"):
-            user_goal = st.text_area(
-                "Enter your goal in natural language:",
-                value=default_input,
-                placeholder="e.g. Research local artisan centers in Mithila, record tasks in DB, and schedule visits...",
-                height=90,
-                disabled=has_pending,
-            )
-            submit_btn = st.form_submit_button(
-                "🚀 Run Personal Task Agent",
-                type="primary",
-                use_container_width=True,
-                disabled=has_pending,
-            )
+            if has_pending:
+                st.warning("⚠️ **Approval Pending:** Please approve or reject the action above before submitting a new task.")
 
-            if submit_btn:
-                if not user_goal.strip():
-                    st.error("Please enter a non-empty goal.")
-                else:
-                    st.session_state.prefill_goal = ""
-                    with st.spinner("Agent is formulating plan and executing tools..."):
-                        engine.start(user_goal.strip())
-                        _sync_engine_to_session(engine)
-                    st.rerun()
+            with st.form("goal_submission_form"):
+                user_goal = st.text_area(
+                    "Enter your goal in natural language:",
+                    value=default_input,
+                    placeholder="e.g. Research local artisan centers in Mithila, record tasks in DB, and schedule visits...",
+                    height=85,
+                    disabled=has_pending,
+                )
+                submit_btn = st.form_submit_button(
+                    "🚀 Run Personal Task Agent",
+                    type="primary",
+                    use_container_width=True,
+                    disabled=has_pending,
+                )
 
-        # B. Planning Timeline
-        render_plan_timeline(st.session_state.current_plan)
+                if submit_btn:
+                    if not user_goal.strip():
+                        st.error("Please enter a non-empty goal.")
+                    else:
+                        st.session_state.prefill_goal = ""
+                        with st.spinner("Agent is formulating plan, querying tools, and verifying outcomes..."):
+                            engine.start(user_goal.strip())
+                            _sync_engine_to_session(engine)
+                        st.rerun()
 
-        # C. Interactive Task Board
+            # Planning Timeline
+            render_plan_timeline(st.session_state.current_plan)
+
+            # Executive Report
+            render_executive_report(st.session_state.execution_summary)
+
+        with col_side:
+            # Active Agent Metrics Card
+            st.markdown("### 📊 Agent Runtime Status")
+            m_col1, m_col2 = st.columns(2)
+            metrics = engine.get_state().get("metrics", {})
+            with m_col1:
+                st.markdown(f'<div class="metric-box"><div class="metric-value">{metrics.get("tool_calls_count", 0)}</div><div class="metric-label">Tool Calls</div></div>', unsafe_allow_html=True)
+            with m_col2:
+                st.markdown(f'<div class="metric-box"><div class="metric-value">{metrics.get("total_retries", 0)}</div><div class="metric-label">Retries Handled</div></div>', unsafe_allow_html=True)
+
+            # Recent Execution Activity Snippet
+            st.markdown("### ⚡ Live Activity Stream")
+            recent_logs = get_execution_logs()
+            if recent_logs:
+                for log in reversed(recent_logs[-4:]):
+                    t = log.get("tool_name", "tool")
+                    s = log.get("status", "unknown").upper()
+                    st.markdown(f"- `{t}` &bull; Status: **{s}** &bull; <small style='color: #64748b;'>{log.get('step_description', '')[:35]}...</small>", unsafe_allow_html=True)
+            else:
+                st.info("No tool activity recorded yet. Run a goal to view live events.")
+
+    # =========================================================================
+    # TAB 2: SQLITE TASK BOARD
+    # =========================================================================
+    with tab_tasks:
         def handle_complete_task(task_id: int):
             tool_complete_task(task_id)
             st.toast(f"Task #{task_id} marked as completed!", icon="✅")
             st.rerun()
 
         def handle_delete_task(task_id: int):
-            # Record delete confirmation target
             st.session_state.delete_confirmation_id = task_id
             st.rerun()
 
@@ -172,7 +208,7 @@ def render_dashboard() -> None:
             if c1.button("Confirm Delete", type="primary", key="confirm_del_btn"):
                 tool_delete_task(del_id, approved=True)
                 st.session_state.delete_confirmation_id = None
-                st.toast(f"Task #{del_id} deleted.", icon="🗑️")
+                st.toast(f"Task #{del_id} deleted from SQLite.", icon="🗑️")
                 st.rerun()
             if c2.button("Cancel", key="cancel_del_btn"):
                 st.session_state.delete_confirmation_id = None
@@ -186,13 +222,12 @@ def render_dashboard() -> None:
             on_create=handle_create_task,
         )
 
-    with col_side:
-        # D. Execution Log Viewer
+    # =========================================================================
+    # TAB 3: EXECUTION LOGS
+    # =========================================================================
+    with tab_logs:
         db_logs = get_execution_logs()
         render_execution_logs(logs=db_logs)
-
-        # E. Final Executive Report
-        render_executive_report(st.session_state.execution_summary)
 
 
 def _sync_engine_to_session(engine: ExecutionEngine) -> None:

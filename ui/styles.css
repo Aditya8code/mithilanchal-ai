@@ -1,147 +1,257 @@
-/* Custom Modern Styling for MITHILANCHAL AI Streamlit Dashboard */
+/* ==========================================================================
+   MITHILANCHAL AI — Premium Design System & Typography
+   Modern, uncluttered productivity workspace aesthetic
+   ========================================================================== */
 
 :root {
-  --primary-accent: #6366f1;
-  --primary-hover: #4f46e5;
-  --bg-card: #ffffff;
+  --primary-accent: #4f46e5;
+  --primary-light: #eef2ff;
   --text-main: #0f172a;
   --text-muted: #64748b;
-  --border-color: #e2e8f0;
-  --success-color: #10b981;
-  --warning-color: #f59e0b;
-  --danger-color: #ef4444;
+  --border-subtle: #e2e8f0;
+  --card-bg: #ffffff;
+  --success-color: #059669;
+  --success-light: #ecfdf5;
+  --warning-color: #d97706;
+  --warning-light: #fffbeb;
+  --danger-color: #dc2626;
+  --danger-light: #fef2f2;
 }
 
-/* Header Branding */
+/* Base Container & Font smoothing */
+body, .stApp {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", Helvetica, Arial, sans-serif;
+  color: var(--text-main);
+  background-color: #fafafa;
+}
+
+/* Header & Product Identity */
+.brand-container {
+  padding-bottom: 0.75rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
 .brand-title {
-  font-size: 2.2rem;
+  font-size: 2.1rem;
   font-weight: 800;
-  background: linear-gradient(135deg, #4f46e5 0%, #06b6d4 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  margin-bottom: 0.1rem;
+  letter-spacing: -0.025em;
+  color: #1e1b4b;
+  margin: 0;
+  line-height: 1.2;
 }
 
 .brand-subtitle {
-  font-size: 1.05rem;
+  font-size: 0.95rem;
   color: var(--text-muted);
-  font-weight: 400;
-  margin-bottom: 1.5rem;
+  font-weight: 500;
+  margin-top: 0.25rem;
 }
 
-/* Status Badges */
+/* Agent Status Badges */
 .status-badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.35rem 0.75rem;
-  border-radius: 9999px;
-  font-size: 0.82rem;
+  gap: 0.4rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
   font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
+  border: 1px solid transparent;
 }
 
 .badge-idle {
   background-color: #f1f5f9;
   color: #475569;
+  border-color: #cbd5e1;
 }
 
 .badge-planning {
-  background-color: #e0f2fe;
-  color: #0369a1;
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
 }
 
 .badge-executing {
-  background-color: #fef3c7;
-  color: #b45309;
+  background-color: var(--warning-light);
+  color: var(--warning-color);
+  border-color: #fde68a;
 }
 
 .badge-waiting {
-  background-color: #fee2e2;
-  color: #b91c1c;
-  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  background-color: var(--danger-light);
+  color: var(--danger-color);
+  border-color: #fecaca;
+  animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 .badge-completed {
-  background-color: #dcfce7;
-  color: #15803d;
+  background-color: var(--success-light);
+  color: var(--success-color);
+  border-color: #a7f3d0;
 }
 
 .badge-failed {
-  background-color: #fef2f2;
-  color: #991b1b;
+  background-color: #fdf2f8;
+  color: #be185d;
+  border-color: #fbcfe8;
 }
 
-/* Metric Cards */
+/* Metric / Stat Boxes */
 .metric-box {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 1rem;
-  text-align: center;
-  margin-bottom: 0.8rem;
+  background: var(--card-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+  text-align: left;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
 }
 
 .metric-value {
-  font-size: 1.8rem;
+  font-size: 1.6rem;
   font-weight: 700;
   color: #1e293b;
+  line-height: 1.2;
 }
 
 .metric-label {
-  font-size: 0.8rem;
-  color: #64748b;
+  font-size: 0.75rem;
+  color: var(--text-muted);
   text-transform: uppercase;
   font-weight: 600;
+  letter-spacing: 0.05em;
+  margin-top: 0.2rem;
 }
 
-/* Plan Step Timeline Card */
+/* Step Timeline Cards */
 .step-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 0.9rem;
-  margin-bottom: 0.75rem;
-  border-left: 4px solid #94a3b8;
+  background: var(--card-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  margin-bottom: 0.6rem;
+  border-left: 4px solid #cbd5e1;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.02);
+  transition: all 0.15s ease-in-out;
 }
 
 .step-card.completed {
-  border-left-color: #10b981;
+  border-left-color: var(--success-color);
+  background: #fbfdfc;
 }
 
 .step-card.in_progress {
-  border-left-color: #f59e0b;
+  border-left-color: var(--warning-color);
+  background: #fffdf9;
 }
 
 .step-card.failed {
-  border-left-color: #ef4444;
+  border-left-color: var(--danger-color);
+  background: #fffafa;
 }
 
 .step-card.pending {
-  border-left-color: #94a3b8;
+  border-left-color: #cbd5e1;
 }
 
-/* HITL Approval Banner */
+/* Tool & Dependency Tags */
+.tag-tool {
+  background-color: #f1f5f9;
+  color: #334155;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  border: 1px solid #e2e8f0;
+}
+
+.tag-dep {
+  background-color: #f8fafc;
+  color: #64748b;
+  font-size: 0.75rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 4px;
+}
+
+/* Priority Pills */
+.prio-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+
+.prio-urgent {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.prio-high {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+.prio-medium {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.prio-low {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+/* HITL Approval Card */
 .hitl-banner {
   background: #fffbeb;
-  border: 2px solid #f59e0b;
-  border-radius: 12px;
-  padding: 1.25rem;
-  margin-bottom: 1.5rem;
+  border: 1.5px solid #f59e0b;
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+  box-shadow: 0 4px 6px -1px rgba(245, 158, 11, 0.1);
 }
 
 .hitl-title {
-  color: #b45309;
+  color: #92400e;
   font-weight: 700;
-  font-size: 1.15rem;
-  margin-bottom: 0.5rem;
+  font-size: 1.05rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
-@keyframes pulse {
+/* Empty States */
+.empty-state-box {
+  background: #ffffff;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  padding: 2.2rem 1.5rem;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.empty-state-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #334155;
+  margin-top: 0.5rem;
+}
+
+.empty-state-desc {
+  font-size: 0.85rem;
+  color: #64748b;
+  margin-top: 0.25rem;
+}
+
+@keyframes pulse-ring {
   0%, 100% {
     opacity: 1;
   }
   50% {
-    opacity: 0.6;
+    opacity: 0.65;
   }
 }
