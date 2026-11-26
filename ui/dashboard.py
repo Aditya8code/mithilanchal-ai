@@ -105,16 +105,20 @@ def render_dashboard() -> None:
         # A. Goal Input Section
         st.subheader("🎯 Goal / Task Input")
 
-        # Example Goal Chips
+        # Example Goal Chips matching Hackathon Scenarios
         example_cols = st.columns(3)
-        if example_cols[0].button("🎨 Mithila Art Trip", use_container_width=True):
-            st.session_state.prefill_goal = "Plan a research trip to Darbhanga to visit Madhubani art masters, save tasks and schedule the agenda."
-        if example_cols[1].button("📚 DBMS Study Plan", use_container_width=True):
-            st.session_state.prefill_goal = "Find best resources for Database Management Systems, create study tasks and schedule a daily routine."
-        if example_cols[2].button("⚡ Hackathon Prep", use_container_width=True):
-            st.session_state.prefill_goal = "Search recent AI agent patterns, create project milestones in database and schedule sprint tasks."
+        if example_cols[0].button("🔍 Python Learning Plan", use_container_width=True):
+            st.session_state.prefill_goal = "Research the best free resources for learning Python programming and create a structured 7-day learning plan for a beginner."
+        if example_cols[1].button("📝 DBMS Notes & Tasks", use_container_width=True):
+            st.session_state.prefill_goal = "Create a task to prepare my DBMS notes by Friday with high priority, then show me my pending tasks."
+        if example_cols[2].button("🛡️ Safe Task Deletion", use_container_width=True):
+            st.session_state.prefill_goal = "Review my tasks and delete task #1 after asking for my approval."
 
         default_input = st.session_state.get("prefill_goal", "")
+        has_pending = bool(st.session_state.pending_approval)
+
+        if has_pending:
+            st.warning("⚠️ **Approval Pending:** Please approve or reject the action above before submitting a new task.")
 
         with st.form("goal_submission_form"):
             user_goal = st.text_area(
@@ -122,8 +126,14 @@ def render_dashboard() -> None:
                 value=default_input,
                 placeholder="e.g. Research local artisan centers in Mithila, record tasks in DB, and schedule visits...",
                 height=90,
+                disabled=has_pending,
             )
-            submit_btn = st.form_submit_button("🚀 Run Personal Task Agent", type="primary", use_container_width=True)
+            submit_btn = st.form_submit_button(
+                "🚀 Run Personal Task Agent",
+                type="primary",
+                use_container_width=True,
+                disabled=has_pending,
+            )
 
             if submit_btn:
                 if not user_goal.strip():

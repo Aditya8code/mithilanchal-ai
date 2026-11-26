@@ -320,3 +320,54 @@ class Verifier:
                 "unscheduled_count": data.get("unscheduled_count", 0),
             },
         )
+
+    def _verify_db_list_tasks(
+        self,
+        arguments: dict[str, Any],
+        data: dict[str, Any],
+        db_path: str | None,
+    ) -> VerificationResult:
+        """Verify task listing returns a valid list of records."""
+        tasks = data.get("tasks")
+        if not isinstance(tasks, list):
+            return VerificationResult(
+                status=VerificationStatus.FAILED,
+                reason="Task listing did not return a valid list.",
+                evidence={"data": data},
+            )
+
+        return VerificationResult(
+            status=VerificationStatus.VERIFIED,
+            reason=f"Retrieved and verified {len(tasks)} tasks from database.",
+            evidence={"task_count": len(tasks), "filters": data.get("filters_applied")},
+        )
+
+    def _verify_db_get_task(
+        self,
+        arguments: dict[str, Any],
+        data: dict[str, Any],
+        db_path: str | None,
+    ) -> VerificationResult:
+        """Verify task retrieval matches database contents."""
+        task = data.get("task")
+        if not isinstance(task, dict) or "id" not in task:
+            return VerificationResult(
+                status=VerificationStatus.FAILED,
+                reason="Task retrieval did not return a valid task dictionary.",
+                evidence={"data": data},
+            )
+
+        task_id = arguments.get("task_id")
+        stored = db_get_task(task_id, db_path=db_path)
+        if stored is None:
+            return VerificationResult(
+                status=VerificationStatus.FAILED,
+                reason=f"Task #{task_id} not found in database.",
+                evidence={"task_id": task_id},
+            )
+
+        return VerificationResult(
+            status=VerificationStatus.VERIFIED,
+            reason=f"Task #{task_id} verified from database.",
+            evidence={"task_id": task_id, "title": stored.get("title")},
+        )

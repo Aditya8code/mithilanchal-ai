@@ -218,21 +218,61 @@ class Planner:
 
     def _heuristic_fallback_plan(self, goal: str) -> ExecutionPlan:
         """Generate a reliable deterministic plan if LLM is unavailable or offline."""
-        goal_lower = goal.lower()
+        import re
+        goal_lower = goal.lower().strip()
         steps: list[PlanStep] = []
 
-        # If goal contains research or search words
-        needs_search = any(w in goal_lower for w in ["search", "find", "research", "explore", "look up", "what", "where", "how"])
-        needs_schedule = any(w in goal_lower for w in ["schedule", "agenda", "calendar", "timeline", "routine"])
+        is_delete = any(w in goal_lower for w in ["delete", "remove", "drop", "clear"]) and "task" in goal_lower
+        needs_search = any(w in goal_lower for w in ["search", "find", "research", "explore", "look up", "what", "where", "how", "resources"])
+        needs_schedule = any(w in goal_lower for w in ["schedule", "agenda", "calendar", "timeline", "routine", "day"])
+        is_list = any(w in goal_lower for w in ["show", "list", "pending", "view", "see"]) and "task" in goal_lower
+
+        # Case 1: Task Deletion (triggers HITL Approval Checkpoint)
+        if is_delete:
+            # Extract task ID if mentioned (e.g. "task #2", "task 3", or default 1)
+            match = re.search(r"task\s*#?(\d+)", goal_lower)
+            target_id = int(match.group(1)) if match else 1
+
+            steps.append(
+                PlanStep(
+                    step_id=1,
+                    description=f"Review tasks before deletion",
+                    tool_name="db_list_tasks",
+                    tool_arguments={},
+                    dependencies=[],
+                    success_criteria="Task list retrieved from database.",
+                    status=StepStatus.PENDING,
+                )
+            )
+            steps.append(
+                PlanStep(
+                    step_id=2,
+                    description=f"Delete targeted task #{target_id}",
+                    tool_name="db_delete_task",
+                    tool_arguments={"task_id": target_id},
+                    dependencies=[1],
+                    success_criteria=f"Task #{target_id} permanently removed after approval.",
+                    status=StepStatus.PENDING,
+                )
+            )
+            return ExecutionPlan(
+                goal=goal,
+                summary="Review and delete targeted task with human-in-the-loop confirmation.",
+                steps=steps,
+                status="in_progress",
+            )
 
         step_id = 1
-        if needs_search or not (needs_schedule or "task" in goal_lower):
+        # Case 2: Web Search
+        if needs_search or not ("task" in goal_lower or needs_schedule):
+            # Clean search query
+            clean_query = re.sub(r"^(research|find|search for|look up)\s*", "", goal, flags=re.IGNORECASE).strip()
             steps.append(
                 PlanStep(
                     step_id=step_id,
-                    description=f"Search the web for information regarding: {goal[:40]}",
+                    description=f"Search the web for information regarding: {clean_query[:40]}",
                     tool_name="web_search",
-                    tool_arguments={"query": goal[:80], "max_results": 3},
+                    tool_arguments={"query": clean_query[:80] or goal[:80], "max_results": 3},
                     dependencies=[],
                     success_criteria="Web search returns relevant articles and snippets.",
                     status=StepStatus.PENDING,
@@ -240,22 +280,45 @@ class Planner:
             )
             step_id += 1
 
-        # Database task creation step
-        dep = [step_id - 1] if step_id > 1 else []
-        steps.append(
-            PlanStep(
-                step_id=step_id,
-                description=f"Record actionable task: {goal[:50]}",
-                tool_name="db_create_task",
-                tool_arguments={"title": goal[:60], "priority": "high"},
-                dependencies=dep,
-                success_criteria="Task record saved in SQLite database.",
-                status=StepStatus.PENDING,
+        # Case 3: Task Creation
+        if not is_list or "create" in goal_lower or "add" in goal_lower or needs_search:
+            dep = [step_id - 1] if step_id > 1 else []
+            # Extract priority if specified
+            prio = "high" if "high" in goal_lower else ("urgent" if "urgent" in goal_lower else "medium")
+            # Clean title
+            task_title = goal[:60].strip()
+            steps.append(
+                PlanStep(
+                    step_id=step_id,
+                    description=f"Record actionable task in SQLite database",
+                    tool_name="db_create_task",
+                    tool_arguments={"title": task_title, "priority": prio},
+                    dependencies=dep,
+                    success_criteria="Task record saved in SQLite database.",
+                    status=StepStatus.PENDING,
+                )
             )
-        )
-        step_id += 1
+            step_id += 1
 
+        # Case 4: List / Verify Pending Tasks
+        if is_list:
+            dep = [step_id - 1] if step_id > 1 else []
+            steps.append(
+                PlanStep(
+                    step_id=step_id,
+                    description="Retrieve pending tasks from database",
+                    tool_name="db_list_tasks",
+                    tool_arguments={"status": "pending"},
+                    dependencies=dep,
+                    success_criteria="Pending tasks retrieved and verified from database.",
+                    status=StepStatus.PENDING,
+                )
+            )
+            step_id += 1
+
+        # Case 5: Schedule Generation
         if needs_schedule:
+            dep = [step_id - 1] if step_id > 1 else []
             steps.append(
                 PlanStep(
                     step_id=step_id,
@@ -266,7 +329,7 @@ class Planner:
                         "start_time": "09:00",
                         "end_time": "17:00",
                     },
-                    dependencies=[step_id - 1],
+                    dependencies=dep,
                     success_criteria="Structured schedule slots created without overlaps.",
                     status=StepStatus.PENDING,
                 )
@@ -274,7 +337,7 @@ class Planner:
 
         return ExecutionPlan(
             goal=goal,
-            summary="Deterministic plan generated via heuristic fallback.",
+            summary="Deterministic plan generated via heuristic strategy.",
             steps=steps,
             status="in_progress",
         )

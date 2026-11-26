@@ -140,3 +140,35 @@ def test_verify_web_search_empty_results_fails():
 
     assert verif_res.status == VerificationStatus.FAILED
     assert "zero results" in verif_res.reason
+
+
+def test_verify_db_list_tasks_success(temp_db: str):
+    """Verify verifier confirms task list returned from database."""
+    create_task(title="Task Alpha", db_path=temp_db)
+    dispatch_res = registry.dispatch(name="db_list_tasks", arguments={"db_path": temp_db})
+
+    verifier = Verifier(db_path=temp_db)
+    verif_res = verifier.verify_step(
+        tool_name="db_list_tasks",
+        tool_arguments={},
+        tool_result=dispatch_res,
+        db_path=temp_db,
+    )
+    assert verif_res.status == VerificationStatus.VERIFIED
+    assert "Retrieved and verified" in verif_res.reason
+
+
+def test_verify_db_get_task_success(temp_db: str):
+    """Verify verifier confirms individual task fetched from database."""
+    task = create_task(title="Task Beta", db_path=temp_db)
+    dispatch_res = registry.dispatch(name="db_get_task", arguments={"task_id": task["id"], "db_path": temp_db})
+
+    verifier = Verifier(db_path=temp_db)
+    verif_res = verifier.verify_step(
+        tool_name="db_get_task",
+        tool_arguments={"task_id": task["id"]},
+        tool_result=dispatch_res,
+        db_path=temp_db,
+    )
+    assert verif_res.status == VerificationStatus.VERIFIED
+    assert "verified from database" in verif_res.reason
