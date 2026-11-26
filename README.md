@@ -7,11 +7,11 @@
 
 ---
 
-## Current Status: Phase 2 Completed (Tool Suite & Registry)
+## Current Status: Phase 3 Completed (Agent Core & Autonomous Orchestrator)
 
 - **Phase 1 (Foundation & Data Layer):** ✅ Complete (Thread-safe SQLite CRUD, Schema, Config)
 - **Phase 2 (Tool Suite & Central Registry):** ✅ Complete (Tavily Search, Task Manager, Scheduler, Registry with HITL safety)
-- **Phase 3 (Agent Core & Self-Healing Loop):** ⏳ Pending approval
+- **Phase 3 (Agent Core & Autonomous Orchestrator):** ✅ Complete (LLM abstraction, Structured Planner, Verifier, Bounded Retries, Dynamic Replanning, HITL Checkpoints)
 - **Phase 4 (Streamlit Dashboard UI):** ⏳ Upcoming
 - **Phase 5 (Polish, Demo & Pitch):** ⏳ Upcoming
 
@@ -23,12 +23,16 @@
 mithilanchal-ai/
 ├── .env.example              # Template for environment variables (safe defaults)
 ├── .gitignore                # Protects secrets, local DBs, caches, and virtual envs
-├── requirements.txt          # Pinned dependencies (python-dotenv, pytest, tavily-python)
+├── requirements.txt          # Pinned dependencies (python-dotenv, pytest, tavily-python, pydantic, google-genai)
 ├── README.md                 # Project documentation and developer guide
 │
 ├── core/
 │   ├── __init__.py
 │   ├── config.py             # Environment config loader and validator
+│   ├── llm.py                # Unified LLM abstraction (Gemini, OpenAI, MockLLM)
+│   ├── planner.py            # Structured Pydantic planner with dependency validation
+│   ├── verifier.py           # Deterministic verification layer (DB, schedule, web search)
+│   ├── engine.py             # Autonomous execution engine with state machine & bounded retries
 │   └── tools/
 │       ├── __init__.py       # Exports registry and ToolRegistry
 │       ├── search_tool.py    # Tavily Web Search integration
@@ -43,49 +47,77 @@ mithilanchal-ai/
 │
 └── tests/
     ├── __init__.py
-    ├── test_db.py            # Unit tests for database layer (19 tests)
-    ├── test_search_tool.py   # Unit tests for Tavily search tool (5 tests)
-    ├── test_db_tool.py       # Unit tests for SQLite task tool (8 tests)
-    ├── test_schedule_tool.py # Unit tests for schedule tool (5 tests)
-    └── test_registry.py      # Unit tests for tool registry & approval enforcement (7 tests)
+    ├── test_db.py            # Database CRUD and error handling (19 tests)
+    ├── test_search_tool.py   # Tavily web search tool tests (5 tests)
+    ├── test_db_tool.py       # SQLite task management tool tests (8 tests)
+    ├── test_schedule_tool.py # Deterministic schedule generator tests (5 tests)
+    ├── test_registry.py      # Central tool registry & HITL tests (7 tests)
+    ├── test_llm.py           # LLM interface and auth tests (4 tests)
+    ├── test_planner.py       # Structured planner & dependency validation tests (4 tests)
+    ├── test_verifier.py      # Deterministic verifier tests (6 tests)
+    └── test_engine.py        # Autonomous engine, retries, replans & HITL tests (5 tests)
 ```
 
 ---
 
-## Tool Suite Overview
+## Phase 3 Core Architecture
 
-All tools conform to a consistent, predictable return schema:
-```json
-{
-  "success": true,
-  "status": "completed",
-  "data": {},
-  "error": null,
-  "requires_approval": false
-}
+```
+                                 User Goal
+                                     │
+                                     ▼
+                             ┌───────────────┐
+                             │  1. PLANNER   │
+                             │ (Pydantic Plan│
+                             │ + Validation) │
+                             └───────┬───────┘
+                                     │
+                                     ▼
+                        ┌─────────────────────────┐
+                        │   2. EXECUTION ENGINE   │
+                        │      State Machine      │
+                        │(IDLE -> PLANNING -> ...)│
+                        └────────────┬────────────┘
+                                     │
+                 ┌───────────────────┴───────────────────┐
+                 │                                       │
+       Approval Required?                                │
+        ┌────────┴────────┐                              │
+        │                 │                              │
+     [ True ]          [ False ]                         │
+        │                 │                              ▼
+        ▼                 ▼                     ┌─────────────────┐
+┌───────────────┐  ┌───────────────┐            │  TOOL REGISTRY  │
+│    PAUSE:     │  │   DISPATCH    │ ─────────► │ (db, search,    │
+│  WAITING_FOR_ │  │     TOOL      │            │  schedule)      │
+│   APPROVAL    │  └───────┬───────┘            └────────┬────────┘
+└───────┬───────┘          │                             │
+        │                  ▼                             ▼
+        │          ┌───────────────┐            ┌─────────────────┐
+     Resume        │ 3. VERIFIER   │ ◄───────── │   TOOL RESULT   │
+    (Approve/      │ Deterministic │            │                 │
+     Reject)       │ Evidence Check│            └─────────────────┘
+                   └───────┬───────┘
+                           │
+                 ┌─────────┴─────────┐
+                 ▼                   ▼
+            [ Verified ]         [ Failed ]
+                 │                   │
+                 ▼                   ▼
+            Next Step /      Bounded Retry (<=3)
+             COMPLETED               │
+                           Exhausted? Replanning (<=2)
 ```
 
-### 1. Tavily Web Search Tool (`core/tools/search_tool.py`)
-- **Tool Name:** `web_search`
-- **Capabilities:** Performs live web searches via the official `tavily-python` SDK.
-- **Output:** Standardized results list containing `title`, `url`, `content` (snippet), and `score`.
-- **Safety:** Automatically masks API keys in error outputs and catches connection/auth errors cleanly.
-
-### 2. SQLite Task Management Tool (`core/tools/db_tool.py`)
-- **Tool Names:** `db_create_task`, `db_list_tasks`, `db_get_task`, `db_update_task`, `db_complete_task`, `db_delete_task`
-- **Capabilities:** Reuses the Phase 1 database layer for creating, querying, updating, completing, and deleting tasks.
-- **Human-in-the-Loop Guard:** `db_delete_task` is flagged with `requires_approval = True`. If invoked without explicit `approved=True`, deletion is blocked and a structured `approval_required` response is returned.
-
-### 3. Schedule Planner Tool (`core/tools/schedule_tool.py`)
-- **Tool Name:** `generate_schedule`
-- **Capabilities:** Deterministically allocates tasks into non-overlapping daily time slots.
-- **Logic:** Sorts tasks by priority (`urgent` $\to$ `high` $\to$ `medium` $\to$ `low`), respects buffer minutes, and moves tasks that exceed the available window to `unscheduled_tasks`.
-- **Safety:** Clear disclaimer that generated outputs are proposed schedules and do not modify external calendars.
-
-### 4. Central Tool Registry (`core/tools/registry.py`)
-- **Central Dispatcher:** Validates required arguments and schema before calling any tool.
-- **Enforces Safety Gate:** Blocks execution of sensitive actions if `approved=False`.
-- **Security:** Prevents arbitrary code execution by restricting invocations strictly to pre-registered functions.
+### Agent States
+- `IDLE`: Engine ready for a new user goal.
+- `PLANNING`: Deconstructing goal into structured steps with dependency mapping.
+- `EXECUTING`: Dispatching registered tool.
+- `VERIFYING`: Deterministically inspecting SQLite state, schedule validity, or search results.
+- `RETRYING`: Automatically retrying failed steps (up to `MAX_RETRIES = 3`).
+- `WAITING_FOR_APPROVAL`: Paused execution at sensitive tool boundary awaiting user confirmation.
+- `COMPLETED`: All steps verified and executed successfully.
+- `FAILED`: Execution terminated safely due to unrecoverable errors.
 
 ---
 
@@ -108,4 +140,4 @@ pip install -r requirements.txt
 pytest tests/ -v
 ```
 
-All 44 tests execute offline using mocks and temporary databases. No external API keys or network access are needed to run tests!
+All **63 tests** run completely offline using MockLLM and temporary SQLite databases. No API keys or external network connections are required to run tests.
