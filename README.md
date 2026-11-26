@@ -7,12 +7,12 @@
 
 ---
 
-## Current Status: Phase 3 Completed (Agent Core & Autonomous Orchestrator)
+## Current Status: Phase 4 Completed (Streamlit UI & Interactive Dashboard)
 
 - **Phase 1 (Foundation & Data Layer):** ✅ Complete (Thread-safe SQLite CRUD, Schema, Config)
 - **Phase 2 (Tool Suite & Central Registry):** ✅ Complete (Tavily Search, Task Manager, Scheduler, Registry with HITL safety)
 - **Phase 3 (Agent Core & Autonomous Orchestrator):** ✅ Complete (LLM abstraction, Structured Planner, Verifier, Bounded Retries, Dynamic Replanning, HITL Checkpoints)
-- **Phase 4 (Streamlit Dashboard UI):** ⏳ Upcoming
+- **Phase 4 (Streamlit UI & Interactive Dashboard):** ✅ Complete (Live Planning Timeline, SQLite Task Board, Execution Log Viewer, HITL Approval Panel, Executive Reports)
 - **Phase 5 (Polish, Demo & Pitch):** ⏳ Upcoming
 
 ---
@@ -23,8 +23,16 @@
 mithilanchal-ai/
 ├── .env.example              # Template for environment variables (safe defaults)
 ├── .gitignore                # Protects secrets, local DBs, caches, and virtual envs
-├── requirements.txt          # Pinned dependencies (python-dotenv, pytest, tavily-python, pydantic, google-genai)
+├── requirements.txt          # Pinned dependencies (streamlit, pydantic, google-genai, tavily, pytest)
 ├── README.md                 # Project documentation and developer guide
+├── streamlit_app.py          # Primary Streamlit application entry point
+├── app.py                    # Dual-mode launcher (streamlit run app.py / python app.py)
+│
+├── ui/
+│   ├── __init__.py
+│   ├── styles.css            # Custom CSS styling (badges, timelines, metric cards)
+│   ├── components.py         # Streamlit UI presentation widgets
+│   └── dashboard.py          # Dashboard state coordinator & event handlers
 │
 ├── core/
 │   ├── __init__.py
@@ -55,89 +63,42 @@ mithilanchal-ai/
     ├── test_llm.py           # LLM interface and auth tests (4 tests)
     ├── test_planner.py       # Structured planner & dependency validation tests (4 tests)
     ├── test_verifier.py      # Deterministic verifier tests (6 tests)
-    └── test_engine.py        # Autonomous engine, retries, replans & HITL tests (5 tests)
+    ├── test_engine.py        # Autonomous engine, retries, replans & HITL tests (5 tests)
+    └── test_ui.py            # Streamlit dashboard & session state tests (3 tests)
 ```
 
 ---
 
-## Phase 3 Core Architecture
+## Launching the Application Locally
 
-```
-                                 User Goal
-                                     │
-                                     ▼
-                             ┌───────────────┐
-                             │  1. PLANNER   │
-                             │ (Pydantic Plan│
-                             │ + Validation) │
-                             └───────┬───────┘
-                                     │
-                                     ▼
-                        ┌─────────────────────────┐
-                        │   2. EXECUTION ENGINE   │
-                        │      State Machine      │
-                        │(IDLE -> PLANNING -> ...)│
-                        └────────────┬────────────┘
-                                     │
-                 ┌───────────────────┴───────────────────┐
-                 │                                       │
-       Approval Required?                                │
-        ┌────────┴────────┐                              │
-        │                 │                              │
-     [ True ]          [ False ]                         │
-        │                 │                              ▼
-        ▼                 ▼                     ┌─────────────────┐
-┌───────────────┐  ┌───────────────┐            │  TOOL REGISTRY  │
-│    PAUSE:     │  │   DISPATCH    │ ─────────► │ (db, search,    │
-│  WAITING_FOR_ │  │     TOOL      │            │  schedule)      │
-│   APPROVAL    │  └───────┬───────┘            └────────┬────────┘
-└───────┬───────┘          │                             │
-        │                  ▼                             ▼
-        │          ┌───────────────┐            ┌─────────────────┐
-     Resume        │ 3. VERIFIER   │ ◄───────── │   TOOL RESULT   │
-    (Approve/      │ Deterministic │            │                 │
-     Reject)       │ Evidence Check│            └─────────────────┘
-                   └───────┬───────┘
-                           │
-                 ┌─────────┴─────────┐
-                 ▼                   ▼
-            [ Verified ]         [ Failed ]
-                 │                   │
-                 ▼                   ▼
-            Next Step /      Bounded Retry (<=3)
-             COMPLETED               │
-                           Exhausted? Replanning (<=2)
-```
-
-### Agent States
-- `IDLE`: Engine ready for a new user goal.
-- `PLANNING`: Deconstructing goal into structured steps with dependency mapping.
-- `EXECUTING`: Dispatching registered tool.
-- `VERIFYING`: Deterministically inspecting SQLite state, schedule validity, or search results.
-- `RETRYING`: Automatically retrying failed steps (up to `MAX_RETRIES = 3`).
-- `WAITING_FOR_APPROVAL`: Paused execution at sensitive tool boundary awaiting user confirmation.
-- `COMPLETED`: All steps verified and executed successfully.
-- `FAILED`: Execution terminated safely due to unrecoverable errors.
-
----
-
-## Setup & Running Tests
-
-### 1. Prerequisites
-- Python 3.10+ (tested on Python 3.13)
-
-### 2. Environment Setup
 ```bash
-# Activate virtual environment
+# 1. Activate virtual environment
 source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 
-# Install dependencies
-pip install -r requirements.txt
+# 2. Run the Streamlit application
+streamlit run streamlit_app.py
 ```
+*(You can also run `streamlit run app.py`)*
 
-### 3. Run the Complete Test Suite
+The dashboard will open in your browser at `http://localhost:8501`.
+
+---
+
+## Dashboard Features
+
+1. **Goal Input & Quick Templates:** Submit natural language tasks or click quick presets (Mithila Art Trip, DBMS Study Plan, Hackathon Prep).
+2. **Real-time Planning Timeline:** Visual cards for each planned step, showing tool name, arguments, dependencies, status, and verification criteria.
+3. **Interactive SQLite Task Board:** Direct live view of SQLite tasks. Create tasks manually, mark them completed, or delete tasks with confirmation.
+4. **Human-in-the-Loop (HITL) Approval Interface:** When the agent plans a sensitive action (e.g., deleting a task), it halts and displays an amber approval panel. Click **Approve & Proceed** or **Reject Action** to resume execution.
+5. **Real-Time Execution Logs:** Complete audit trail of tool invocations, inputs, outputs, and verification outcomes.
+6. **Executive Summary Report:** Generates a summary report of goal, steps, tool calls, and retries with a one-click Markdown download button.
+
+---
+
+## Running the Complete Test Suite
+
 ```bash
 pytest tests/ -v
 ```
 
-All **63 tests** run completely offline using MockLLM and temporary SQLite databases. No API keys or external network connections are required to run tests.
+All **66 tests** across Phases 1, 2, 3, and 4 pass completely offline using mocks and temporary databases.
