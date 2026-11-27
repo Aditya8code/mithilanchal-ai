@@ -2,6 +2,8 @@
 .env
 .env.local
 *.env
+.streamlit/secrets.toml
+*.log
 
 # Python artifacts
 __pycache__/
