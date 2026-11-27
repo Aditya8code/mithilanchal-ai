@@ -233,10 +233,15 @@ class ExecutionEngine:
         self.step_retry_counts[step_id] = attempts
         self.tool_calls_count += 1
 
+        # Prepare arguments, propagating active db_path to database tools
+        tool_args = dict(step.tool_arguments)
+        if active_db and step.tool_name.startswith("db_") and "db_path" not in tool_args:
+            tool_args["db_path"] = active_db
+
         # Dispatch tool through central registry
         tool_result = registry.dispatch(
             name=step.tool_name,
-            arguments=step.tool_arguments,
+            arguments=tool_args,
             approved=approved,
         )
 
@@ -244,7 +249,7 @@ class ExecutionEngine:
         self.state = AgentState.VERIFYING
         verification = self.verifier.verify_step(
             tool_name=step.tool_name,
-            tool_arguments=step.tool_arguments,
+            tool_arguments=tool_args,
             tool_result=tool_result,
             db_path=active_db,
         )
@@ -253,7 +258,7 @@ class ExecutionEngine:
         self._record_log(
             step_id=step.step_id,
             tool_name=step.tool_name,
-            inputs=step.tool_arguments,
+            inputs=tool_args,
             outputs=tool_result,
             status=verification.status.value,
             attempt=attempts,
